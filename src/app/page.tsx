@@ -4,7 +4,7 @@ import { HeriaLogo } from '@/components/heria-logo';
 
 export default function Home() {
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="flex flex-col min-h-screen bg-transparent">
       <header className="p-4 flex justify-between items-center container mx-auto">
         <div className="flex items-center gap-2">
           <HeriaLogo className="h-8 w-8" />
@@ -22,7 +22,7 @@ export default function Home() {
       <main className="flex-1 flex flex-col items-center justify-center text-center p-4">
         <div className="relative w-full max-w-4xl">
           <div className="relative z-10">
-            <h1 className="text-4xl md:text-6xl font-bold font-headline tracking-tight">
+            <h1 className="text-4xl md:text-6xl font-black font-headline tracking-tighter uppercase">
               Unlock Your Potential with <span className="text-primary">Heria AI</span>
             </h1>
             <p className="mt-4 max-w-2xl mx-auto text-lg text-muted-foreground">
@@ -35,10 +35,7 @@ export default function Home() {
             </div>
           </div>
           <div
-            className="absolute -top-1/4 -bottom-1/4 left-1/2 -translate-x-1/2 w-full max-w-3xl opacity-10"
-            style={{
-              background: 'radial-gradient(circle, hsl(var(--primary)) 0%, transparent 70%)',
-            }}
+            className="absolute -top-1/2 -bottom-1/2 left-1/4 -right-1/4 z-0 opacity-30 rgb-gradient"
             aria-hidden="true"
           />
         </div>

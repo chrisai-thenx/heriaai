@@ -2,21 +2,22 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { TrendingUp, Plus } from "lucide-react";
-import Image from 'next/image';
+import type { ReactNode } from "react";
 
 interface ProgressCardProps {
     exercise: string;
     description: string;
     progress: number;
-    imageUrl: string;
-    imageHint: string;
+    icon: ReactNode;
 }
 
-export function ProgressCard({ exercise, description, progress, imageUrl, imageHint }: ProgressCardProps) {
+export function ProgressCard({ exercise, description, progress, icon }: ProgressCardProps) {
     return (
-        <Card className="flex flex-col">
+        <Card className="flex flex-col bg-card/70 backdrop-blur-sm">
             <CardHeader className="flex-row items-start gap-4 space-y-0">
-                <Image src={imageUrl} alt={exercise} width={80} height={80} className="rounded-lg object-cover" data-ai-hint={imageHint} />
+                <div className="p-3 rounded-lg bg-primary/20 text-primary">
+                    {icon}
+                </div>
                 <div className="flex-1">
                     <CardTitle className="font-headline">{exercise}</CardTitle>
                     <CardDescription>{description}</CardDescription>
@@ -24,7 +25,7 @@ export function ProgressCard({ exercise, description, progress, imageUrl, imageH
             </CardHeader>
             <CardContent className="flex-1">
                 <div className="flex items-center gap-2 mb-2">
-                    <TrendingUp className="h-5 w-5 text-green-600" />
+                    <TrendingUp className="h-5 w-5 text-accent" />
                     <p className="text-sm text-muted-foreground">
                         <span className="font-bold text-lg text-foreground">{progress}%</span> complete
                     </p>

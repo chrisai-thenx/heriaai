@@ -1,6 +1,6 @@
 import { UserInfoCard } from '@/components/user-info-card';
 import { ProgressCard } from '@/components/progress-card';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { Barbell, Hand } from 'lucide-react';
 
 export default function DashboardPage() {
     // Mock data, would come from user session/db in a real app
@@ -11,13 +11,10 @@ export default function DashboardPage() {
         fitnessLevel: 'Intermediate',
     };
 
-    const pushupData = PlaceHolderImages.find(p => p.id === 'pushups');
-    const handstandData = PlaceHolderImages.find(p => p.id === 'handstand');
-
     return (
         <div className="space-y-8">
             <div>
-                <h1 className="text-3xl font-bold font-headline">Welcome Back!</h1>
+                <h1 className="text-4xl font-bold font-headline tracking-tighter">Welcome Back!</h1>
                 <p className="text-muted-foreground">Here is your progress overview.</p>
             </div>
 
@@ -26,21 +23,19 @@ export default function DashboardPage() {
             <div>
                 <h2 className="text-2xl font-bold font-headline mb-4">Current Focus</h2>
                 <div className="grid gap-6 md:grid-cols-2">
-                    {pushupData && <ProgressCard
-                        exercise="Push-ups"
+                    <ProgressCard
+                        exercise="Strength"
                         description="Master the basics of bodyweight strength."
                         progress={65}
-                        imageUrl={pushupData.imageUrl}
-                        imageHint={pushupData.imageHint}
-                    />}
+                        icon={<Barbell className="w-10 h-10" />}
+                    />
 
-                    {handstandData && <ProgressCard
-                        exercise="Handstand"
+                    <ProgressCard
+                        exercise="Flexibility"
                         description="Work on your balance and core strength."
                         progress={20}
-                        imageUrl={handstandData.imageUrl}
-                        imageHint={handstandData.imageHint}
-                    />}
+                        icon={<Hand className="w-10 h-10" />}
+                    />
                 </div>
             </div>
         </div>
