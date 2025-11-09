@@ -36,7 +36,7 @@ export function ProgressCard({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Card className="flex flex-col bg-card/70 backdrop-blur-sm cursor-pointer hover:bg-card/90 transition-colors">
+        <Card className="flex flex-col bg-card/50 backdrop-blur-xl cursor-pointer hover:bg-card/70 transition-colors border-white/10">
           <CardHeader>
             <div className="flex items-center gap-4">
               <div className="p-3 rounded-full bg-primary/10">

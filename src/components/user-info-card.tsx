@@ -16,14 +16,14 @@ export function UserInfoCard({ age, height, weight, fitnessLevel }: UserInfoCard
         { icon: Dumbbell, label: 'Level', value: fitnessLevel },
     ]
     return (
-        <Card className="overflow-hidden bg-card/70 backdrop-blur-sm">
+        <Card className="overflow-hidden bg-card/50 backdrop-blur-xl border-white/10">
             <CardHeader>
                 <CardTitle className="font-headline text-xl">Your Stats</CardTitle>
             </CardHeader>
             <CardContent>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
                     {stats.map(stat => (
-                        <div key={stat.label} className="flex flex-col items-center justify-center p-4 rounded-lg bg-background/80">
+                        <div key={stat.label} className="flex flex-col items-center justify-center p-4 rounded-lg bg-background/80 border border-white/10">
                             <div className="p-3 rounded-full bg-primary/10 mb-2">
                                 <stat.icon className="h-6 w-6 text-primary"/>
                             </div>

@@ -86,7 +86,7 @@ export function MuscleUpForm() {
           </form>
         </Form>
       ) : (
-        <Card className="bg-background/80">
+        <Card className="bg-background/80 border-white/10">
             <CardHeader>
                 <CardTitle className="font-headline text-lg">Your Next Recommended Exercise</CardTitle>
             </CardHeader>
