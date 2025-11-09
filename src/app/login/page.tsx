@@ -10,6 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { AuthLayout } from '@/components/auth-layout';
+import { useAuth, initiateEmailSignIn } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -18,6 +20,9 @@ const formSchema = z.object({
 
 export default function LoginPage() {
   const router = useRouter();
+  const auth = useAuth();
+  const { toast } = useToast();
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -27,12 +32,13 @@ export default function LoginPage() {
   });
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    // Mock login logic.
-    if (values.email === 'admin@heria.ai' && values.password === 'admin123') {
-        console.log('Admin login successful');
-    } else {
-        console.log('User login successful');
-    }
+    initiateEmailSignIn(auth, values.email, values.password);
+    // The onAuthStateChanged listener in FirebaseProvider will handle the redirect
+    // We can show a toast or loading indicator here.
+    toast({
+      title: "Logging in...",
+      description: "You will be redirected shortly.",
+    });
     router.push('/dashboard');
   }
 

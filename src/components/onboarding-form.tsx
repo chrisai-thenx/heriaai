@@ -7,6 +7,9 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Card, CardHeader, CardContent, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { useFirebase, useUser, setDocumentNonBlocking } from '@/firebase';
+import { doc } from 'firebase/firestore';
+
 
 const steps = [
   { id: '01', name: 'Age', title: 'How old are you?' },
@@ -23,6 +26,8 @@ const fitnessLevels = [
 
 export function OnboardingForm() {
   const router = useRouter();
+  const { firestore } = useFirebase();
+  const { user } = useUser();
   const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState({
     age: [30],
@@ -43,7 +48,19 @@ export function OnboardingForm() {
     if (currentStep < steps.length - 1) {
       setCurrentStep(currentStep + 1);
     } else {
-      console.log('Onboarding data:', formData);
+      // Save data to firestore
+      if (user) {
+        const userProfileRef = doc(firestore, 'users', user.uid, 'userProfile', user.uid);
+        const profileData = {
+          id: user.uid,
+          userId: user.uid,
+          age: formData.age[0],
+          heightCm: formData.height[0],
+          weightKg: formData.weight[0],
+          fitnessLevel: formData.fitnessLevel,
+        };
+        setDocumentNonBlocking(userProfileRef, profileData, { merge: true });
+      }
       router.push('/dashboard');
     }
   };

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -9,15 +9,29 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input';
 import { Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
+import { useFirebase, useUser, setDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
+import { doc, serverTimestamp } from 'firebase/firestore';
 
 const formSchema = z.object({
   pullups: z.coerce.number().min(0, { message: 'Please enter a valid number.' }),
 });
 
 export function MuscleUpForm() {
+  const { firestore } = useFirebase();
+  const { user } = useUser();
   const [loading, setLoading] = useState(false);
-  const [recommendation, setRecommendation] = useState<string | null>(null);
+  const [localRecommendation, setLocalRecommendation] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const recommendationRef = useMemoFirebase(() => {
+    if (!user) return null;
+    // This creates a ref to a specific document for the muscle-up recommendation
+    return doc(firestore, 'users', user.uid, 'recommendedExercises', 'muscle-up');
+  }, [firestore, user]);
+
+  const { data: savedRecommendation, isLoading: isLoadingRecommendation } = useDoc<{ recommendationOutput: string }>(recommendationRef);
+
+  const recommendation = localRecommendation ?? savedRecommendation?.recommendationOutput ?? null;
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -27,8 +41,13 @@ export function MuscleUpForm() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!user || !recommendationRef) {
+      setError("You must be logged in to get a recommendation.");
+      return;
+    }
+
     setLoading(true);
-    setRecommendation(null);
+    setLocalRecommendation(null);
     setError(null);
     try {
       const response = await fetch('https://heriaproai.app.n8n.cloud/webhook-test/c8aa10ca-8936-4278-a95e-3365197058f7', {
@@ -45,10 +64,20 @@ export function MuscleUpForm() {
         throw new Error('Something went wrong. Please try again.');
       }
 
-      const result = await response.text();
+      const resultText = await response.text();
       
-      if (result) {
-        setRecommendation(result);
+      if (resultText) {
+        setLocalRecommendation(resultText);
+        // Save to Firestore
+        const recommendationData = {
+          id: 'muscle-up', // a stable ID for this recommendation type
+          userId: user.uid,
+          exerciseName: "Muscle Ups",
+          recommendationOutput: resultText,
+          recommendationDate: serverTimestamp(),
+        };
+        setDocumentNonBlocking(recommendationRef, recommendationData, { merge: true });
+
       } else {
         throw new Error('Could not get a recommendation from the response.');
       }
@@ -61,6 +90,10 @@ export function MuscleUpForm() {
   }
 
   const renderRecommendation = () => {
+    if (isLoadingRecommendation) {
+        return <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />;
+    }
+
     if (!recommendation) return null;
 
     return (
@@ -72,10 +105,12 @@ export function MuscleUpForm() {
         </div>
     );
   }
+  
+  const showForm = !recommendation && !isLoadingRecommendation;
 
   return (
     <div>
-      {!recommendation ? (
+      {showForm ? (
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
@@ -105,7 +140,7 @@ export function MuscleUpForm() {
             </CardHeader>
             <CardContent>
                 {renderRecommendation()}
-                <Button onClick={() => setRecommendation(null)} className="mt-6 w-full" variant="outline">
+                <Button onClick={() => setLocalRecommendation(null)} className="mt-6 w-full" variant="outline">
                     Check Again
                 </Button>
             </CardContent>

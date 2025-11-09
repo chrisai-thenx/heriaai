@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { AuthLayout } from '@/components/auth-layout';
+import { useAuth, initiateEmailSignUp } from '@/firebase';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -22,6 +23,8 @@ const formSchema = z.object({
 
 export default function SignupPage() {
   const router = useRouter();
+  const auth = useAuth();
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -31,10 +34,14 @@ export default function SignupPage() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    // Mock signup logic
-    console.log(values);
-    router.push('/onboarding');
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    try {
+      initiateEmailSignUp(auth, values.email, values.password);
+      router.push('/onboarding');
+    } catch (error: any) {
+      console.error("Signup failed:", error);
+      // You could use a toast to show the error to the user
+    }
   }
 
   return (
