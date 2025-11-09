@@ -49,6 +49,7 @@ export function MuscleUpForm() {
   const [localRecommendation, setLocalRecommendation] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rating, setRating] = useState<Rating>(null);
+  const [isRetesting, setIsRetesting] = useState(false);
 
   const recommendationRef = useMemoFirebase(() => {
     if (!user) return null;
@@ -86,6 +87,7 @@ export function MuscleUpForm() {
     setLocalRecommendation(null);
     setError(null);
     setRating(null);
+    if(isRetesting) setIsRetesting(false);
   
     try {
       const isFirstTimeEver = !savedRecommendationDoc;
@@ -229,7 +231,7 @@ export function MuscleUpForm() {
     setError(null);
     setLocalRecommendation(null); 
   };
-
+  
   const showBaselineForm = !isLoadingRecommendation && (!savedRecommendationDoc || !hasBaselineForCurrentExercise);
 
   const level = savedRecommendationDoc?.level ?? 1;
@@ -241,12 +243,14 @@ export function MuscleUpForm() {
 
   return (
     <div>
-      {showBaselineForm ? (
+      {showBaselineForm || isRetesting ? (
          <Card>
             <CardHeader>
-                <CardTitle className="font-headline">New Level Unlocked</CardTitle>
+                <CardTitle className="font-headline">
+                  {isRetesting ? 'Update Your Max' : 'New Level Unlocked'}
+                </CardTitle>
                 <CardDescription>
-                To give you the best recommendations for <strong>{currentExercise.name}</strong>, we need to know your current strength.
+                  To give you the best recommendations for <strong>{currentExercise.name}</strong>, we need to know your current strength.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -265,9 +269,12 @@ export function MuscleUpForm() {
                         </FormItem>
                         )}
                     />
-                    <Button type="submit" className="w-full" disabled={loading || isLoadingUserProfile}>
-                        {loading || isLoadingUserProfile ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Get Recommendation'}
-                    </Button>
+                    <div className="flex gap-2">
+                        {isRetesting && <Button type="button" variant="outline" onClick={() => setIsRetesting(false)} disabled={loading}>Cancel</Button>}
+                        <Button type="submit" className="w-full" disabled={loading || isLoadingUserProfile}>
+                            {loading || isLoadingUserProfile ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Get Recommendation'}
+                        </Button>
+                    </div>
                     </form>
                 </Form>
             </CardContent>
@@ -275,12 +282,17 @@ export function MuscleUpForm() {
       ) : (
         <Card className="text-center">
             <CardHeader>
-                 <h3 className="text-xl font-semibold tracking-tight font-headline">New Unlocked: {currentExercise.name}</h3>
-                 {baselineRepsForCurrent !== undefined && (
-                    <p className="text-sm text-muted-foreground">
-                        Your top: {baselineRepsForCurrent} {currentExercise.unit}
-                    </p>
-                 )}
+                 <div className="flex justify-between items-center">
+                    <div>
+                        <h3 className="text-xl font-semibold tracking-tight font-headline text-left">New Unlocked: {currentExercise.name}</h3>
+                        {baselineRepsForCurrent !== undefined && (
+                            <p className="text-sm text-muted-foreground text-left">
+                                Your top: {baselineRepsForCurrent} {currentExercise.unit}
+                            </p>
+                        )}
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => setIsRetesting(true)}>Re-test</Button>
+                 </div>
             </CardHeader>
             <CardContent>
                 {loading || isLoadingRecommendation || isLoadingUserProfile ? (
