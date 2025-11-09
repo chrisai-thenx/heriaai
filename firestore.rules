@@ -7,7 +7,7 @@
  * Data Structure:
  * All data is nested under `/users/{userId}`, ensuring clear ownership and preventing unauthorized data access.
  * - /users/{userId}: Stores core user information.
- * - /users/{userId}/userProfile: Stores the user's profile data (1:1 relationship).
+ * - /users/{userId}/userProfile/{userId}: Stores the user's profile data (1:1 relationship).
  * - /users/{userId}/recommendedExercises/{exerciseId}: Stores recommended exercises for the user.
  *
  * Key Security Decisions:
@@ -48,28 +48,29 @@ service cloud.firestore {
     }
 
     /**
-     * @description Protects the `/users/{userId}/userProfile` document.  Allows a user to create their own profile, and only allows access to their own profile.
-     * @path /users/{userId}/userProfile
-     * @allow (create) User with ID 'user123' can create their own profile.
+     * @description Protects the `/users/{userId}/userProfile/{profileId}` document.  Allows a user to create their own profile, and only allows access to their own profile, ensuring the document ID matches the user's ID.
+     * @path /users/{userId}/userProfile/{profileId}
+     * @allow (create) User with ID 'user123' can create their own profile where the profileId is 'user123'.
      *   request.auth.uid == 'user123'
      *   request.resource.data.userId == 'user123'
-     * @allow (get, update, delete) User with ID 'user123' can get, update, or delete their own profile.
+     *   profileId == 'user123'
+     * @allow (get, update, delete) User with ID 'user123' can access their own profile document.
      *   request.auth.uid == 'user123'
-     *   resource.data.userId == 'user123'
+     *   profileId == 'user123'
      * @deny (create) User with ID 'user123' cannot create a profile for 'user456'.
      *   request.auth.uid == 'user123'
      *   request.resource.data.userId == 'user456'
-     * @deny (get, update, delete) User with ID 'user123' cannot get, update, or delete the profile of 'user456'.
+     * @deny (get, update, delete) User with ID 'user123' cannot access the profile of 'user456'.
      *   request.auth.uid == 'user123'
-     *   resource.data.userId == 'user456'
-     * @principle Enforces document ownership for writes and validates relational integrity.
+     *   profileId == 'user456'
+     * @principle Enforces document ownership and path integrity.
      */
-    match /users/{userId}/userProfile {
-      allow get: if isOwner(userId);
+    match /users/{userId}/userProfile/{profileId} {
+      allow get: if isOwner(userId) && userId == profileId;
       allow list: if false; // Listing user profiles is not allowed.
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId && userId == profileId;
+      allow update: if isOwner(userId) && request.resource.data.userId == resource.data.userId && userId == profileId;
+      allow delete: if isOwner(userId) && userId == profileId;
     }
 
     /**
@@ -113,3 +114,5 @@ service cloud.firestore {
     return isOwner(userId) && resource != null;
   }
 }
+
+    
