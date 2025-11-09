@@ -214,7 +214,7 @@ export function MuscleUpForm() {
       {showBaselineForm ? (
          <Card>
             <CardHeader>
-                <CardTitle className="font-headline">Let&apos;s get your baseline</CardTitle>
+                <CardTitle className="font-headline">New Level Unlocked</CardTitle>
                 <CardDescription>
                 To give you the best recommendations for <strong>{currentExercise.name}</strong>, we need to know your current strength.
                 </CardDescription>
