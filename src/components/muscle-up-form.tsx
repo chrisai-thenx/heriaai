@@ -79,7 +79,7 @@ export function MuscleUpForm() {
       });
   
       if (!response.ok) {
-        throw new Error('Something went wrong. Please try again.');
+        throw new Error('Failed to fetch');
       }
   
       const resultText = await response.text();
@@ -118,6 +118,7 @@ export function MuscleUpForm() {
   }
 
   useEffect(() => {
+    // Only fetch if it's not the first time (doc exists) and we don't have a fresh local recommendation
     if (!isLoadingRecommendation && savedRecommendationDoc && !localRecommendation) {
         fetchNewRecommendation();
     }
@@ -175,8 +176,13 @@ export function MuscleUpForm() {
         setRating(null);
     }
   };
+  
+  const handleReturnToPrevious = () => {
+    setError(null);
+    setLocalRecommendation(null); // This will cause the UI to revert to savedRecommendationDoc
+  };
 
-  const showForm = !isLoadingRecommendation && !recommendation;
+  const showForm = !isLoadingRecommendation && !savedRecommendationDoc;
 
   const level = savedRecommendationDoc?.level ?? 1;
   const currentXP = savedRecommendationDoc?.xpProgress ?? 0;
@@ -227,12 +233,15 @@ export function MuscleUpForm() {
                 </div>
             </CardHeader>
             <CardContent>
-                {loading ? (
+                {loading || isLoadingRecommendation ? (
                     <div className="flex justify-center items-center h-24">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 ) : error ? (
-                    <p className="text-destructive">{error}</p>
+                    <div className="space-y-4">
+                        <p className="text-destructive">{error}</p>
+                        <Button variant="outline" onClick={handleReturnToPrevious}>Return to the previous exercise</Button>
+                    </div>
                 ) : (
                     <p className="text-lg font-medium">{recommendation}</p>
                 )}
