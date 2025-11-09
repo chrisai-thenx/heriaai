@@ -71,11 +71,11 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "RecommendedExercise",
       "type": "object",
-      "description": "Stores recommended exercises for a specific user, along with the output/reasoning for the recommendation.",
+      "description": "Stores recommended exercises for a specific user, along with the output/reasoning for the recommendation and XP progress.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the RecommendedExercise entity."
+          "description": "Unique identifier for the RecommendedExercise entity. Should match the exercise ID (e.g., 'muscle-up')."
         },
         "userId": {
           "type": "string",
@@ -83,16 +83,32 @@
         },
         "exerciseName": {
           "type": "string",
-          "description": "Name of the recommended exercise (e.g., Muscle-ups)."
+          "description": "Name of the recommended exercise (e.g., Muscle Ups)."
         },
         "recommendationOutput": {
           "type": "string",
-          "description": "The reasoning or output generated for recommending this exercise to the user.  This is the value displayed in the popup."
+          "description": "The reasoning or output generated for recommending this exercise to the user. This is the value displayed in the popup."
         },
         "recommendationDate": {
           "type": "string",
           "description": "Date and time when the exercise was recommended.",
           "format": "date-time"
+        },
+        "level": {
+          "type": "number",
+          "description": "Current level for this exercise progression."
+        },
+        "totalXP": {
+          "type": "number",
+          "description": "Total accumulated XP for this exercise."
+        },
+        "xpProgress": {
+          "type": "number",
+          "description": "XP earned towards the next level."
+        },
+        "xpToNext": {
+          "type": "number",
+          "description": "Total XP required to reach the next level."
         }
       },
       "required": [
@@ -100,7 +116,11 @@
         "userId",
         "exerciseName",
         "recommendationOutput",
-        "recommendationDate"
+        "recommendationDate",
+        "level",
+        "totalXP",
+        "xpProgress",
+        "xpToNext"
       ]
     }
   },
@@ -129,7 +149,7 @@
         }
       },
       {
-        "path": "/users/{userId}/userProfile",
+        "path": "/users/{userId}/userProfile/{userId}",
         "definition": {
           "entityName": "UserProfile",
           "schema": {
@@ -151,7 +171,7 @@
           "schema": {
             "$ref": "#/backend/entities/RecommendedExercise"
           },
-          "description": "Stores recommended exercises for a specific user. Includes the recommendation output to be displayed in the app. The `userId` is denormalized within the document (although redundant in this path) for potential future use cases.",
+          "description": "Stores recommended exercises and progress for a specific user. The `userId` is denormalized within the document for potential future use cases.",
           "params": [
             {
               "name": "userId",
@@ -159,12 +179,10 @@
             },
             {
               "name": "exerciseId",
-              "description": "The unique ID of the recommended exercise."
+              "description": "The unique ID of the recommended exercise (e.g., 'muscle-up')."
             }
           ]
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to ensure secure and scalable data storage for the Heria AI application, prioritizing Authorization Independence, Clarity, and predictable security rules. It leverages path-based ownership and explicit data denormalization to avoid complex `get()` calls in security rules, which could hinder atomic operations.\n\nThe `/users/{userId}/userProfile` path stores user profile information, using the `userId` as the document ID, creating a 1:1 relationship between users and their profiles.  This isolates profile data and simplifies access control. The `/users/{userId}/recommendedExercises/{exerciseId}` collection stores the recommended exercises for each user. The `recommendedExercises` collection is a subcollection under each user's document, ensuring only the user can access their recommendations. The `userId` attribute within each `recommendedExercise` document is redundant in this case, but is included for potential use in more complex queries or data processing outside of Firestore rules.\n\nThis structure supports secure list operations (QAPs) because access to `/users/{userId}/recommendedExercises` is inherently scoped to the authenticated user (`request.auth.uid == userId`).  There is no need to filter based on document content.  The authorization rules can simply verify the `userId` in the path matches the authenticated user's ID.\n\nThis design avoids hierarchical authorization dependencies, as authorization is directly tied to the `userId` in the path, enabling simpler and more robust security rules."
-  }
-}
+    "reasoning": "The Firestore structure is designed to ensure secure and scalable data storage for the Heria AI application, prioritizing Authorization Independence, Clarity, and predictable security rules. It leverages path-based ownership and explicit data denormalization to avoid complex `get()` calls in security rules, which could hinder atomic operations.\n\nThe `/users/{userId}/userProfile` path stores user profile information, using the `userId` as the document ID, creating a 1:1 relationship between users and their profiles.  This isolates profile data and simplifies access control. The `/users/{userId}/recommendedExercises/{exerciseId}` collection stores the recommended exercises for each user. The `recommendedExercises` collection is a subcollection under each user's document, ensuring only the user can access their recommendations. The `userId` attribute within each `recommendedExercise` document is redundant in this case, but is included for potential use in more complex queries or data processing outside of Firestore rules.\n\nThis structure supports secure list operations (QAPs) because access to `/users/{userId}/recommendedExercises` is inherently scoped to the authenticated user (`request.auth.uid == userId`).  There is no need to filter based on document content.  The authorization rules can simply verify the `userId` in the path matches the authenticated user's ID.\n\nThis design avoids hierarchical

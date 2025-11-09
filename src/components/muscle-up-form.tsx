@@ -13,12 +13,22 @@ import { useFirebase, useUser, setDocumentNonBlocking, useDoc, useMemoFirebase }
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { Progress } from './ui/progress';
+import { calculateXPandLevel } from '@/lib/xp';
 
 const formSchema = z.object({
   pullups: z.coerce.number().min(0, { message: 'Please enter a valid number.' }),
 });
 
 type Rating = 'up' | 'down' | null;
+
+interface RecommendationDoc {
+    recommendationOutput: string | null;
+    level?: number;
+    totalXP?: number;
+    xpProgress?: number;
+    xpToNext?: number;
+}
 
 export function MuscleUpForm() {
   const { firestore } = useFirebase();
@@ -35,7 +45,7 @@ export function MuscleUpForm() {
     return doc(firestore, 'users', user.uid, 'recommendedExercises', 'muscle-up');
   }, [firestore, user]);
 
-  const { data: savedRecommendationDoc, isLoading: isLoadingRecommendation } = useDoc<{ recommendationOutput: string | null }>(recommendationRef);
+  const { data: savedRecommendationDoc, isLoading: isLoadingRecommendation } = useDoc<RecommendationDoc>(recommendationRef);
 
   const recommendation = localRecommendation ?? savedRecommendationDoc?.recommendationOutput ?? null;
 
@@ -76,13 +86,24 @@ export function MuscleUpForm() {
       
       if (resultText) {
         setLocalRecommendation(resultText);
+
+        const isFirstTime = !savedRecommendationDoc;
+        const xpState = isFirstTime ? {
+            level: 1,
+            totalXP: 0,
+            xpProgress: 0,
+            xpToNext: 100
+        } : {};
+
         const recommendationData = {
           id: 'muscle-up',
           userId: user.uid,
           exerciseName: "Muscle Ups",
           recommendationOutput: resultText,
           recommendationDate: serverTimestamp(),
+          ...xpState,
         };
+
         setDocumentNonBlocking(recommendationRef, recommendationData, { merge: true });
   
       } else {
@@ -108,156 +129,143 @@ export function MuscleUpForm() {
   }
 
   const handleCompleteExercise = async () => {
+    if (!rating || !user || !recommendationRef || !savedRecommendationDoc) return;
+    
     setSubmittingCompletion(true);
     setError(null);
     setLocalRecommendation(null);
+
+    const currentXP = savedRecommendationDoc.totalXP ?? 0;
+    const { xpGain, ...newProgress } = calculateXPandLevel(currentXP, rating);
+
     try {
         const response = await fetch('https://heriaproai.app.n8n.cloud/webhook-test/c8aa10ca-8936-4278-a95e-3365197058f7', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+            },
             body: JSON.stringify({
-                exerciseRecommendation: recommendation,
-                rating: rating,
-                completed: true,
-                userId: user?.uid,
+                recommendation: savedRecommendationDoc.recommendationOutput,
+                rating,
             }),
         });
 
         if (!response.ok) {
-            throw new Error('Failed to submit completion. Please try again.');
+            throw new Error('Failed to fetch');
         }
 
         const resultText = await response.text();
+        setLocalRecommendation(resultText);
+
+        setDocumentNonBlocking(recommendationRef, {
+            recommendationOutput: resultText,
+            recommendationDate: serverTimestamp(),
+            ...newProgress,
+        }, { merge: true });
 
         toast({
-            title: "Exercise Completed!",
-            description: "Great work! Your progress has been noted.",
+            title: `+${xpGain} XP!`,
+            description: "Great work! Here's your next progression.",
         });
-
-        if (resultText) {
-            setLocalRecommendation(resultText);
-            setRating(null);
-            if (user && recommendationRef) {
-                const recommendationData = {
-                    recommendationOutput: resultText,
-                    recommendationDate: serverTimestamp(),
-                };
-                setDocumentNonBlocking(recommendationRef, recommendationData, { merge: true });
-            }
-        } else {
-            // If no new recommendation, fetch one.
-            await fetchNewRecommendation();
-        }
 
     } catch (err: any) {
-        setError(err.message || "An unexpected error occurred while submitting.");
-        toast({
-            variant: "destructive",
-            title: "Submission Failed",
-            description: err.message || "Could not submit your completion.",
-        });
+        setError(err.message || 'An unexpected error occurred.');
     } finally {
         setSubmittingCompletion(false);
+        setRating(null);
     }
   };
 
-  const renderRecommendation = () => {
-    if (loading || submittingCompletion) {
-      return <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />;
-    }
+  const showForm = !isLoadingRecommendation && !recommendation;
 
-    if (!recommendation) {
-        return <p className="text-muted-foreground">No recommendation available. Try again.</p>;
-    }
-
-    return (
-        <div className="space-y-6 text-left">
-            <div>
-                <h3 className="font-semibold text-muted-foreground">Your Recommended Exercise</h3>
-                <p className="text-primary font-bold text-lg whitespace-pre-wrap">{recommendation}</p>
-            </div>
-            
-            <div className="space-y-4">
-                <label className="font-semibold text-muted-foreground text-sm">Rate this recommendation</label>
-                <div className="flex items-center gap-4">
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        className={cn("h-12 w-12", rating === 'up' && 'bg-green-500/20 border-green-500 text-green-500')}
-                        onClick={() => setRating('up')}
-                    >
-                        <ThumbsUp />
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        className={cn("h-12 w-12", rating === 'down' && 'bg-red-500/20 border-red-500 text-red-500')}
-                        onClick={() => setRating('down')}
-                    >
-                        <ThumbsDown />
-                    </Button>
-                </div>
-            </div>
-
-            <Button onClick={handleCompleteExercise} className="w-full" disabled={submittingCompletion || !rating}>
-                {submittingCompletion && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Complete Exercise
-            </Button>
-        </div>
-    );
-  }
-  
-  const showForm = !isLoadingRecommendation && !savedRecommendationDoc;
-  const showRecommendation = !isLoadingRecommendation && (!!savedRecommendationDoc || !!localRecommendation);
+  const level = savedRecommendationDoc?.level ?? 1;
+  const currentXP = savedRecommendationDoc?.xpProgress ?? 0;
+  const xpToNext = savedRecommendationDoc?.xpToNext ?? 100;
+  const progressPercent = (currentXP / xpToNext) * 100;
 
   return (
     <div>
-      {isLoadingRecommendation ? (
-        <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
-      ) : showForm ? (
-        <Card className="bg-transparent border-0 shadow-none">
-          <CardHeader>
-              <CardTitle className="font-headline text-lg">First Time?</CardTitle>
-              <CardDescription>Let&apos;s get a baseline to start your recommendations.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="pullups"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>How many pull-ups can you perform?</FormLabel>
-                      <FormControl>
-                        <Input type="number" placeholder="Enter a number" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Get Recommendation
-                </Button>
-              </form>
-            </Form>
-          </CardContent>
-        </Card>
-      ) : showRecommendation ? (
-        <Card className="bg-transparent border-0 shadow-none text-center">
+      {showForm ? (
+         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-lg">Your Next Challenge</CardTitle>
-                <CardDescription>Based on your progress.</CardDescription>
+                <CardTitle className="font-headline">Let&apos;s get your baseline</CardTitle>
+                <CardDescription>
+                To give you the best recommendations, we need to know your current strength.
+                </CardDescription>
             </CardHeader>
             <CardContent>
-                {renderRecommendation()}
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <FormField
+                        control={form.control}
+                        name="pullups"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>How many pull-ups can you perform?</FormLabel>
+                            <FormControl>
+                            <Input type="number" placeholder="e.g. 5" {...field} disabled={loading} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <Button type="submit" className="w-full" disabled={loading}>
+                        {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Get Recommendation'}
+                    </Button>
+                    </form>
+                </Form>
             </CardContent>
         </Card>
       ) : (
-        <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+        <Card className="text-center">
+            <CardHeader>
+                <CardTitle className="font-headline">Your Next Progression</CardTitle>
+                <div className="pt-2">
+                    <p className="text-sm font-semibold">Level {level}</p>
+                    <Progress value={progressPercent} className="h-2 my-1" />
+                    <p className="text-xs text-muted-foreground">{currentXP.toLocaleString()} / {xpToNext.toLocaleString()} XP</p>
+                </div>
+            </CardHeader>
+            <CardContent>
+                {loading ? (
+                    <div className="flex justify-center items-center h-24">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                ) : error ? (
+                    <p className="text-destructive">{error}</p>
+                ) : (
+                    <p className="text-lg font-medium">{recommendation}</p>
+                )}
+            </CardContent>
+            {!loading && !error && recommendation && (
+                <CardContent>
+                    <p className="text-sm text-muted-foreground mb-4">How did that feel?</p>
+                    <div className="flex justify-center gap-4 mb-6">
+                        <Button
+                        variant={rating === 'up' ? 'default' : 'outline'}
+                        size="icon"
+                        className={cn("h-16 w-16 rounded-full transition-all duration-200", rating === 'up' && 'scale-110 ring-2 ring-primary ring-offset-2 ring-offset-background')}
+                        onClick={() => setRating('up')}
+                        >
+                            <ThumbsUp />
+                        </Button>
+                        <Button
+                        variant={rating === 'down' ? 'destructive' : 'outline'}
+                        size="icon"
+                        className={cn("h-16 w-16 rounded-full transition-all duration-200", rating === 'down' && 'scale-110 ring-2 ring-destructive ring-offset-2 ring-offset-background')}
+                        onClick={() => setRating('down')}
+                        >
+                            <ThumbsDown />
+                        </Button>
+                    </div>
+                    
+                    <Button onClick={handleCompleteExercise} disabled={!rating || submittingCompletion} className="w-full">
+                        {submittingCompletion ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Complete Exercise'}
+                    </Button>
+                </CardContent>
+            )}
+        </Card>
       )}
-      {error && <p className="text-destructive text-sm mt-4 text-center">{error}</p>}
     </div>
   );
 }
