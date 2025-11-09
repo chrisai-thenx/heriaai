@@ -47,7 +47,7 @@ export default function LoginPage() {
       toast({
         variant: "destructive",
         title: "Login Failed",
-        description: error.message === 'Firebase: Error (auth/invalid-credential).' 
+        description: error.code === 'auth/invalid-credential'
           ? 'Invalid email or password. Please try again.'
           : 'An unexpected error occurred. Please try again.',
       });
