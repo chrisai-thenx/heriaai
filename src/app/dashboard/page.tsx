@@ -1,10 +1,11 @@
 import { UserInfoCard } from '@/components/user-info-card';
 import { ProgressCard } from '@/components/progress-card';
-import { Dumbbell, Hand, HeartPulse } from 'lucide-react';
+import { Dumbbell, Hand, HeartPulse, Sparkles } from 'lucide-react';
 import { MuscleUpForm } from '@/components/muscle-up-form';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { InjuryForm } from '@/components/injury-form';
+import { EquipmentForm } from '@/components/equipment-form';
 
 export default function DashboardPage() {
     // Mock data, would come from user session/db in a real app
@@ -22,23 +23,42 @@ export default function DashboardPage() {
                     <h1 className="text-4xl font-bold font-headline tracking-tighter">Welcome Back!</h1>
                     <p className="text-muted-foreground">Here is your progress overview.</p>
                 </div>
-                <Dialog>
-                    <DialogTrigger asChild>
-                        <Button variant="outline">
-                            <HeartPulse className="mr-2 h-4 w-4" />
-                            Injury
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle className="font-headline">Injury Status</DialogTitle>
-                            <DialogDescription>
-                                Let us know if you are currently injured so we can adjust your plan.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <InjuryForm />
-                    </DialogContent>
-                </Dialog>
+                <div className="flex gap-2">
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <Button variant="outline">
+                                <HeartPulse className="mr-2 h-4 w-4" />
+                                Injury
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle className="font-headline">Injury Status</DialogTitle>
+                                <DialogDescription>
+                                    Let us know if you are currently injured so we can adjust your plan.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <InjuryForm />
+                        </DialogContent>
+                    </Dialog>
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <Button variant="outline">
+                                <Sparkles className="mr-2 h-4 w-4" />
+                                Equipment
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle className="font-headline">Your Equipment</DialogTitle>
+                                <DialogDescription>
+                                    Select the equipment you have available to get the best recommendations.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <EquipmentForm />
+                        </DialogContent>
+                    </Dialog>
+                </div>
             </div>
 
             <UserInfoCard {...userData} />

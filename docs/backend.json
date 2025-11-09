@@ -60,6 +60,13 @@
         "isInjured": {
           "type": "boolean",
           "description": "Whether the user is currently injured."
+        },
+        "equipment": {
+          "type": "object",
+          "description": "A map of available equipment, where keys are equipment IDs and values are booleans.",
+          "additionalProperties": {
+            "type": "boolean"
+          }
         }
       },
       "required": [
