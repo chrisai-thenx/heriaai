@@ -47,9 +47,8 @@ export function MuscleUpForm() {
 
       const result = await response.json();
       
-      // Assuming n8n returns a JSON with a key like "next_exercise"
-      if (result.next_exercise) {
-        setNextExercise(result.next_exercise);
+      if (result.recommended) {
+        setNextExercise(result.recommended);
       } else {
         throw new Error('Could not get the next exercise from the response.');
       }
