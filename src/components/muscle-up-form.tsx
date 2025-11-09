@@ -1,31 +1,37 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState }from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { useFirebase, useUser, setDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 const formSchema = z.object({
   pullups: z.coerce.number().min(0, { message: 'Please enter a valid number.' }),
 });
 
+type Rating = 'up' | 'down' | null;
+
 export function MuscleUpForm() {
   const { firestore } = useFirebase();
   const { user } = useUser();
+  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [submittingCompletion, setSubmittingCompletion] = useState(false);
   const [localRecommendation, setLocalRecommendation] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [rating, setRating] = useState<Rating>(null);
 
   const recommendationRef = useMemoFirebase(() => {
     if (!user) return null;
-    // This creates a ref to a specific document for the muscle-up recommendation
     return doc(firestore, 'users', user.uid, 'recommendedExercises', 'muscle-up');
   }, [firestore, user]);
 
@@ -40,6 +46,13 @@ export function MuscleUpForm() {
     },
   });
 
+  const resetFormState = () => {
+    setLocalRecommendation(null);
+    setRating(null);
+    setError(null);
+    form.reset();
+  };
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!user || !recommendationRef) {
       setError("You must be logged in to get a recommendation.");
@@ -49,6 +62,8 @@ export function MuscleUpForm() {
     setLoading(true);
     setLocalRecommendation(null);
     setError(null);
+    setRating(null);
+
     try {
       const response = await fetch('https://heriaproai.app.n8n.cloud/webhook-test/c8aa10ca-8936-4278-a95e-3365197058f7', {
         method: 'POST',
@@ -70,7 +85,7 @@ export function MuscleUpForm() {
         setLocalRecommendation(resultText);
         // Save to Firestore
         const recommendationData = {
-          id: 'muscle-up', // a stable ID for this recommendation type
+          id: 'muscle-up',
           userId: user.uid,
           exerciseName: "Muscle Ups",
           recommendationOutput: resultText,
@@ -89,6 +104,50 @@ export function MuscleUpForm() {
     }
   }
 
+  const handleCompleteExercise = async () => {
+    setSubmittingCompletion(true);
+    setError(null);
+    try {
+        const response = await fetch('https://heriaproai.app.n8n.cloud/webhook-test/c8aa10ca-8936-4278-a95e-3365197058f7', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                exerciseRecommendation: recommendation,
+                rating: rating,
+                completed: true,
+                userId: user?.uid,
+            }),
+        });
+
+        if (!response.ok) {
+            throw new Error('Failed to submit completion. Please try again.');
+        }
+
+        toast({
+            title: "Exercise Completed!",
+            description: "Great work! Your progress has been noted.",
+        });
+        
+        // Reset to initial state
+        resetFormState();
+        // Also clear from DB so it doesn't show up next time
+        if (recommendationRef) {
+            setDocumentNonBlocking(recommendationRef, { recommendationOutput: null }, { merge: true });
+        }
+
+
+    } catch (err: any) {
+        setError(err.message || "An unexpected error occurred while submitting.");
+        toast({
+            variant: "destructive",
+            title: "Submission Failed",
+            description: err.message || "Could not submit your completion.",
+        });
+    } finally {
+        setSubmittingCompletion(false);
+    }
+  };
+
   const renderRecommendation = () => {
     if (isLoadingRecommendation) {
         return <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />;
@@ -97,11 +156,38 @@ export function MuscleUpForm() {
     if (!recommendation) return null;
 
     return (
-        <div className="space-y-3 text-left">
+        <div className="space-y-6 text-left">
             <div>
-                <h3 className="font-semibold text-muted-foreground">Recommendation</h3>
+                <h3 className="font-semibold text-muted-foreground">Your Recommended Exercise</h3>
                 <p className="text-primary font-bold text-lg">{recommendation}</p>
             </div>
+            
+            <div className="space-y-4">
+                <label className="font-semibold text-muted-foreground text-sm">Rate this recommendation</label>
+                <div className="flex items-center gap-4">
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        className={cn("h-12 w-12", rating === 'up' && 'bg-green-500/20 border-green-500 text-green-500')}
+                        onClick={() => setRating('up')}
+                    >
+                        <ThumbsUp />
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        className={cn("h-12 w-12", rating === 'down' && 'bg-red-500/20 border-red-500 text-red-500')}
+                        onClick={() => setRating('down')}
+                    >
+                        <ThumbsDown />
+                    </Button>
+                </div>
+            </div>
+
+            <Button onClick={handleCompleteExercise} className="w-full" disabled={submittingCompletion}>
+                {submittingCompletion && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Complete Exercise
+            </Button>
         </div>
     );
   }
@@ -140,13 +226,10 @@ export function MuscleUpForm() {
             </CardHeader>
             <CardContent>
                 {renderRecommendation()}
-                <Button onClick={() => setLocalRecommendation(null)} className="mt-6 w-full" variant="outline">
-                    Check Again
-                </Button>
             </CardContent>
         </Card>
       )}
-      {error && <p className="text-destructive text-sm mt-4">{error}</p>}
+      {error && <p className="text-destructive text-sm mt-4 text-center">{error}</p>}
     </div>
   );
 }
