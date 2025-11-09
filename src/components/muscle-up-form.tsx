@@ -14,19 +14,6 @@ const formSchema = z.object({
   pullups: z.coerce.number().min(0, { message: 'Please enter a valid number.' }),
 });
 
-type Recommendation = {
-    "Recommended Exercise": string;
-    "Variation": string;
-    "Reason": string;
-} | {
-    "recommended": string;
-} | {
-    "Recommended Exercise": string;
-    "Level": string;
-    "Reason": string;
-};
-
-
 export function MuscleUpForm() {
   const [loading, setLoading] = useState(false);
   const [recommendation, setRecommendation] = useState<any | null>(null);
@@ -76,6 +63,32 @@ export function MuscleUpForm() {
   const renderRecommendation = () => {
     if (!recommendation) return null;
 
+    // Handle new structure: { "recommended_exercise": { ... } }
+    if (recommendation.recommended_exercise) {
+        const { level, exercise, variation, reason } = recommendation.recommended_exercise;
+        return (
+            <div className="space-y-3 text-left">
+                {exercise && <div>
+                    <h3 className="font-semibold text-muted-foreground">Recommended Exercise</h3>
+                    <p className="text-primary font-bold text-2xl">{exercise}</p>
+                </div>}
+                {level && <div>
+                    <h3 className="font-semibold text-muted-foreground">Level</h3>
+                    <p>{level}</p>
+                </div>}
+                {variation && <div>
+                    <h3 className="font-semibold text-muted-foreground">Variation</h3>
+                    <p>{variation}</p>
+                </div>}
+                {reason && <div>
+                    <h3 className="font-semibold text-muted-foreground">Reason</h3>
+                    <p className="text-sm">{reason}</p>
+                </div>}
+            </div>
+        );
+    }
+
+    // Fallback for previous structures, to be safe
     if (recommendation.recommended) {
         return <p className="text-primary font-bold text-2xl">{recommendation.recommended}</p>;
     }
@@ -109,7 +122,7 @@ export function MuscleUpForm() {
         )
     }
 
-    return <p>Could not parse the recommendation.</p>;
+    return <p>Could not parse the recommendation. Please try again.</p>;
   }
 
   return (
