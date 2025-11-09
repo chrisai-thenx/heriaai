@@ -78,7 +78,8 @@ export function MuscleUpForm() {
       const isFirstTimeEver = !savedRecommendationDoc;
       const body = {
         exercise: currentExercise.name,
-        reps: input ? input.reps : (savedRecommendationDoc?.baselineReps?.[currentExercise.id] || 0)
+        reps: input ? input.reps : (savedRecommendationDoc?.baselineReps?.[currentExercise.id] || 0),
+        level: currentLevel,
       };
 
       const response = await fetch('https://heriaproai.app.n8n.cloud/webhook-test/c8aa10ca-8936-4278-a95e-3365197058f7', {
@@ -166,6 +167,7 @@ export function MuscleUpForm() {
             body: JSON.stringify({
                 recommendation: savedRecommendationDoc.recommendationOutput,
                 rating,
+                level: newProgress.level,
             }),
         });
 
