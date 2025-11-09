@@ -1,3 +1,16 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "pushups",
+      "description": "Person doing pushups",
+      "imageUrl": "https://images.unsplash.com/photo-1623804462537-e406d9a3f755?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxmaXRuZXNzJTIwcHVzaHVwfGVufDB8fHx8MTc2MjY4NDk2M3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "fitness pushup"
+    },
+    {
+      "id": "handstand",
+      "description": "Person doing a handstand",
+      "imageUrl": "https://images.unsplash.com/photo-1761539157219-bfc5b02cdb36?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxmaXRuZXNzJTIwaGFuZHN0YW5kfGVufDB8fHx8MTc2MjY4NDk2M3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "fitness handstand"
+    }
+  ]
 }
