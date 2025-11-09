@@ -24,15 +24,15 @@ export default function DashboardPage() {
                 <h2 className="text-2xl font-bold font-headline mb-4">Current Focus</h2>
                 <div className="grid gap-6 md:grid-cols-2">
                     <ProgressCard
-                        exercise="Strength"
-                        description="Master the basics of bodyweight strength."
+                        exercise="Front Lever"
+                        description="Master the front lever progression."
                         progress={65}
                         icon={<Dumbbell className="w-10 h-10" />}
                     />
 
                     <ProgressCard
-                        exercise="Flexibility"
-                        description="Work on your balance and core strength."
+                        exercise="Muscle Ups"
+                        description="Achieve your first clean muscle up."
                         progress={20}
                         icon={<Hand className="w-10 h-10" />}
                     />
