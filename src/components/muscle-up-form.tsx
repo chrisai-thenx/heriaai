@@ -8,15 +8,22 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Loader2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 
 const formSchema = z.object({
   pullups: z.coerce.number().min(0, { message: 'Please enter a valid number.' }),
 });
 
+type Recommendation = {
+  "Recommended Exercise": string;
+  "Level": string;
+  "Reason": string;
+} | { recommended: string };
+
+
 export function MuscleUpForm() {
   const [loading, setLoading] = useState(false);
-  const [nextExercise, setNextExercise] = useState<string | null>(null);
+  const [recommendation, setRecommendation] = useState<Recommendation | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -28,7 +35,7 @@ export function MuscleUpForm() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setLoading(true);
-    setNextExercise(null);
+    setRecommendation(null);
     setError(null);
     try {
       const response = await fetch('https://heriaproai.app.n8n.cloud/webhook-test/c8aa10ca-8936-4278-a95e-3365197058f7', {
@@ -47,10 +54,10 @@ export function MuscleUpForm() {
 
       const result = await response.json();
       
-      if (result.recommended) {
-        setNextExercise(result.recommended);
+      if (result) {
+        setRecommendation(result);
       } else {
-        throw new Error('Could not get the next exercise from the response.');
+        throw new Error('Could not get a recommendation from the response.');
       }
 
     } catch (err: any) {
@@ -60,9 +67,38 @@ export function MuscleUpForm() {
     }
   }
 
+  const renderRecommendation = () => {
+    if (!recommendation) return null;
+
+    if ('recommended' in recommendation) {
+        return <p className="text-primary font-bold text-2xl">{recommendation.recommended}</p>;
+    }
+    
+    if ('Recommended Exercise' in recommendation) {
+        return (
+            <div className="space-y-2 text-left">
+                <div>
+                    <h3 className="font-semibold text-muted-foreground">Recommended Exercise</h3>
+                    <p className="text-primary font-bold text-2xl">{recommendation['Recommended Exercise']}</p>
+                </div>
+                <div>
+                    <h3 className="font-semibold text-muted-foreground">Level</h3>
+                    <p>{recommendation.Level}</p>
+                </div>
+                <div>
+                    <h3 className="font-semibold text-muted-foreground">Reason</h3>
+                    <p>{recommendation.Reason}</p>
+                </div>
+            </div>
+        )
+    }
+
+    return <p>Could not parse the recommendation.</p>;
+  }
+
   return (
     <div>
-      {!nextExercise ? (
+      {!recommendation ? (
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
@@ -85,13 +121,14 @@ export function MuscleUpForm() {
           </form>
         </Form>
       ) : (
-        <Card className="bg-background/80 border-white/10">
+        <Card className="bg-background/80 border-white/10 text-center">
             <CardHeader>
-                <CardTitle className="font-headline text-lg">Your Next Recommended Exercise</CardTitle>
+                <CardTitle className="font-headline text-lg">Your Recommendation</CardTitle>
+                <CardDescription>Based on your current pull-up strength.</CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-primary font-bold text-2xl">{nextExercise}</p>
-                <Button onClick={() => setNextExercise(null)} className="mt-4 w-full" variant="outline">
+                {renderRecommendation()}
+                <Button onClick={() => setRecommendation(null)} className="mt-6 w-full" variant="outline">
                     Check Again
                 </Button>
             </CardContent>
