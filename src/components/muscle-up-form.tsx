@@ -15,15 +15,21 @@ const formSchema = z.object({
 });
 
 type Recommendation = {
-  "Recommended Exercise": string;
-  "Level": string;
-  "Reason": string;
-} | { recommended: string };
+    "Recommended Exercise": string;
+    "Variation": string;
+    "Reason": string;
+} | {
+    "recommended": string;
+} | {
+    "Recommended Exercise": string;
+    "Level": string;
+    "Reason": string;
+};
 
 
 export function MuscleUpForm() {
   const [loading, setLoading] = useState(false);
-  const [recommendation, setRecommendation] = useState<Recommendation | null>(null);
+  const [recommendation, setRecommendation] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -70,25 +76,35 @@ export function MuscleUpForm() {
   const renderRecommendation = () => {
     if (!recommendation) return null;
 
-    if ('recommended' in recommendation) {
+    if (recommendation.recommended) {
         return <p className="text-primary font-bold text-2xl">{recommendation.recommended}</p>;
     }
     
-    if ('Recommended Exercise' in recommendation) {
+    if (recommendation['Recommended Exercise']) {
         return (
             <div className="space-y-2 text-left">
                 <div>
                     <h3 className="font-semibold text-muted-foreground">Recommended Exercise</h3>
                     <p className="text-primary font-bold text-2xl">{recommendation['Recommended Exercise']}</p>
                 </div>
-                <div>
-                    <h3 className="font-semibold text-muted-foreground">Level</h3>
-                    <p>{recommendation.Level}</p>
-                </div>
-                <div>
-                    <h3 className="font-semibold text-muted-foreground">Reason</h3>
-                    <p>{recommendation.Reason}</p>
-                </div>
+                {recommendation.Variation && (
+                    <div>
+                        <h3 className="font-semibold text-muted-foreground">Variation</h3>
+                        <p>{recommendation.Variation}</p>
+                    </div>
+                )}
+                 {recommendation.Level && (
+                    <div>
+                        <h3 className="font-semibold text-muted-foreground">Level</h3>
+                        <p>{recommendation.Level}</p>
+                    </div>
+                )}
+                {recommendation.Reason && (
+                    <div>
+                        <h3 className="font-semibold text-muted-foreground">Reason</h3>
+                        <p>{recommendation.Reason}</p>
+                    </div>
+                )}
             </div>
         )
     }
