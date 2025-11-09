@@ -1,0 +1,115 @@
+/**
+ * @fileoverview Firestore Security Rules for Heria AI application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model. Each user can only access their own data, with no cross-user access allowed.
+ *
+ * Data Structure:
+ * All data is nested under `/users/{userId}`, ensuring clear ownership and preventing unauthorized data access.
+ * - /users/{userId}: Stores core user information.
+ * - /users/{userId}/userProfile: Stores the user's profile data (1:1 relationship).
+ * - /users/{userId}/recommendedExercises/{exerciseId}: Stores recommended exercises for the user.
+ *
+ * Key Security Decisions:
+ * - User listing is disallowed to protect user privacy.
+ * - All writes are protected by authorization checks, preventing unauthorized data modification.
+ * - Data consistency between paths and document content is enforced on creation and updates to maintain relational integrity.
+ *
+ * Denormalization for Authorization:
+ * The `userId` is included in the `/users/{userId}/recommendedExercises/{exerciseId}` document, even though it's present in the path. This is done to improve potential future use cases, such as more complex queries or data processing outside of Firestore rules, but is not strictly required for the current ruleset.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Protects the `/users/{userId}` document.  Allows a user to create their own document, and only allows access to their own document.
+     * @path /users/{userId}
+     * @allow (create) User with ID 'user123' can create their own document.
+     *   request.auth.uid == 'user123'
+     *   request.resource.data.id == 'user123'
+     * @allow (get, update, delete) User with ID 'user123' can get, update, or delete their own document.
+     *   request.auth.uid == 'user123'
+     *   resource.data.id == 'user123'
+     * @deny (create) User with ID 'user123' cannot create a document for 'user456'.
+     *   request.auth.uid == 'user123'
+     *   request.resource.data.id == 'user456'
+     * @deny (get, update, delete) User with ID 'user123' cannot get, update, or delete the document of 'user456'.
+     *   request.auth.uid == 'user123'
+     *   resource.data.id == 'user456'
+     * @principle Enforces document ownership for writes.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false; // User listing is not allowed.
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Protects the `/users/{userId}/userProfile` document.  Allows a user to create their own profile, and only allows access to their own profile.
+     * @path /users/{userId}/userProfile
+     * @allow (create) User with ID 'user123' can create their own profile.
+     *   request.auth.uid == 'user123'
+     *   request.resource.data.userId == 'user123'
+     * @allow (get, update, delete) User with ID 'user123' can get, update, or delete their own profile.
+     *   request.auth.uid == 'user123'
+     *   resource.data.userId == 'user123'
+     * @deny (create) User with ID 'user123' cannot create a profile for 'user456'.
+     *   request.auth.uid == 'user123'
+     *   request.resource.data.userId == 'user456'
+     * @deny (get, update, delete) User with ID 'user123' cannot get, update, or delete the profile of 'user456'.
+     *   request.auth.uid == 'user123'
+     *   resource.data.userId == 'user456'
+     * @principle Enforces document ownership for writes and validates relational integrity.
+     */
+    match /users/{userId}/userProfile {
+      allow get: if isOwner(userId);
+      allow list: if false; // Listing user profiles is not allowed.
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Protects the `/users/{userId}/recommendedExercises/{exerciseId}` document. Only the owning user can access their recommended exercises.
+     * @path /users/{userId}/recommendedExercises/{exerciseId}
+     * @allow (create) User with ID 'user123' can create a recommended exercise for themselves.
+     *   request.auth.uid == 'user123'
+     *   request.resource.data.userId == 'user123'
+     * @allow (get, update, delete) User with ID 'user123' can get, update, or delete their own recommended exercise.
+     *   request.auth.uid == 'user123'
+     *   resource.data.userId == 'user123'
+     * @allow (list) User with ID 'user123' can list their own recommended exercises.
+     *   request.auth.uid == 'user123'
+     * @deny (create) User with ID 'user123' cannot create a recommended exercise for 'user456'.
+     *   request.auth.uid == 'user123'
+     *   request.resource.data.userId == 'user456'
+     * @deny (get, update, delete) User with ID 'user123' cannot get, update, or delete the recommended exercise of 'user456'.
+     *   request.auth.uid == 'user123'
+     *   resource.data.userId == 'user456'
+     * @principle Enforces document ownership and restricts access to a user's own data tree.
+     */
+    match /users/{userId}/recommendedExercises/{exerciseId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+
+  // Helper functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return isSignedIn() && request.auth.uid == userId;
+  }
+
+  function isExistingOwner(userId) {
+    return isOwner(userId) && resource != null;
+  }
+}

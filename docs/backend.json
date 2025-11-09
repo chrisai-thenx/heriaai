@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the Heria AI application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        },
+        "signUpDate": {
+          "type": "string",
+          "description": "Date and time when the user signed up.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "signUpDate"
+      ]
+    },
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Stores user-specific profile information collected during onboarding.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserProfile entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:1 UserProfile)"
+        },
+        "age": {
+          "type": "number",
+          "description": "Age of the user in years."
+        },
+        "heightCm": {
+          "type": "number",
+          "description": "Height of the user in centimeters."
+        },
+        "weightKg": {
+          "type": "number",
+          "description": "Weight of the user in kilograms."
+        },
+        "fitnessLevel": {
+          "type": "string",
+          "description": "The fitness level selected by the user during onboarding. Example values: beginner, intermediate, advanced."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "age",
+        "heightCm",
+        "weightKg",
+        "fitnessLevel"
+      ]
+    },
+    "RecommendedExercise": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "RecommendedExercise",
+      "type": "object",
+      "description": "Stores recommended exercises for a specific user, along with the output/reasoning for the recommendation.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the RecommendedExercise entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N RecommendedExercise)"
+        },
+        "exerciseName": {
+          "type": "string",
+          "description": "Name of the recommended exercise (e.g., Muscle-ups)."
+        },
+        "recommendationOutput": {
+          "type": "string",
+          "description": "The reasoning or output generated for recommending this exercise to the user.  This is the value displayed in the popup."
+        },
+        "recommendationDate": {
+          "type": "string",
+          "description": "Date and time when the exercise was recommended.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "exerciseName",
+        "recommendationOutput",
+        "recommendationDate"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user data. The document ID is the user's unique Firebase Auth ID.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique Firebase Auth ID of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/userProfile",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profile information collected during onboarding. The document ID is the user's Firebase Auth ID, creating a 1:1 relationship with the user document.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique Firebase Auth ID of the user.  This also serves as the UserProfile document ID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/recommendedExercises/{exerciseId}",
+        "definition": {
+          "entityName": "RecommendedExercise",
+          "schema": {
+            "$ref": "#/backend/entities/RecommendedExercise"
+          },
+          "description": "Stores recommended exercises for a specific user. Includes the recommendation output to be displayed in the app. The `userId` is denormalized within the document (although redundant in this path) for potential future use cases.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique Firebase Auth ID of the user."
+            },
+            {
+              "name": "exerciseId",
+              "description": "The unique ID of the recommended exercise."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to ensure secure and scalable data storage for the Heria AI application, prioritizing Authorization Independence, Clarity, and predictable security rules. It leverages path-based ownership and explicit data denormalization to avoid complex `get()` calls in security rules, which could hinder atomic operations.\n\nThe `/users/{userId}/userProfile` path stores user profile information, using the `userId` as the document ID, creating a 1:1 relationship between users and their profiles.  This isolates profile data and simplifies access control. The `/users/{userId}/recommendedExercises/{exerciseId}` collection stores the recommended exercises for each user. The `recommendedExercises` collection is a subcollection under each user's document, ensuring only the user can access their recommendations. The `userId` attribute within each `recommendedExercise` document is redundant in this case, but is included for potential use in more complex queries or data processing outside of Firestore rules.\n\nThis structure supports secure list operations (QAPs) because access to `/users/{userId}/recommendedExercises` is inherently scoped to the authenticated user (`request.auth.uid == userId`).  There is no need to filter based on document content.  The authorization rules can simply verify the `userId` in the path matches the authenticated user's ID.\n\nThis design avoids hierarchical authorization dependencies, as authorization is directly tied to the `userId` in the path, enabling simpler and more robust security rules."
+  }
+}
