@@ -33,6 +33,13 @@ interface RecommendationDoc {
     baselineReps?: Record<string, number>;
 }
 
+interface UserProfileDoc {
+    age: number;
+    heightCm: number;
+    weightKg: number;
+    fitnessLevel: string;
+}
+
 export function MuscleUpForm() {
   const { firestore } = useFirebase();
   const { user } = useUser();
@@ -48,7 +55,13 @@ export function MuscleUpForm() {
     return doc(firestore, 'users', user.uid, 'recommendedExercises', 'muscle-up');
   }, [firestore, user]);
 
+  const userProfileRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return doc(firestore, 'users', user.uid, 'userProfile', user.uid);
+  }, [firestore, user]);
+
   const { data: savedRecommendationDoc, isLoading: isLoadingRecommendation } = useDoc<RecommendationDoc>(recommendationRef);
+  const { data: userProfileDoc, isLoading: isLoadingUserProfile } = useDoc<UserProfileDoc>(userProfileRef);
 
   const recommendation = localRecommendation ?? savedRecommendationDoc?.recommendationOutput ?? null;
   const currentLevel = savedRecommendationDoc?.level ?? 1;
@@ -64,8 +77,8 @@ export function MuscleUpForm() {
   });
 
   const fetchNewRecommendation = async (input?: { reps: number }) => {
-    if (!user || !recommendationRef) {
-      setError("You must be logged in to get a recommendation.");
+    if (!user || !recommendationRef || !userProfileDoc) {
+      setError("You must be logged in and have a user profile to get a recommendation.");
       return;
     }
   
@@ -80,6 +93,10 @@ export function MuscleUpForm() {
         exercise: currentExercise.name,
         reps: input ? input.reps : (savedRecommendationDoc?.baselineReps?.[currentExercise.id] || 0),
         level: currentLevel,
+        age: userProfileDoc.age,
+        height: userProfileDoc.heightCm,
+        weight: userProfileDoc.weightKg,
+        fitnessLevel: userProfileDoc.fitnessLevel,
       };
 
       const response = await fetch('https://heriaproai.app.n8n.cloud/webhook-test/c8aa10ca-8936-4278-a95e-3365197058f7', {
@@ -99,7 +116,7 @@ export function MuscleUpForm() {
       if (resultText) {
         setLocalRecommendation(resultText);
 
-        let dataToSave: Partial<RecommendationDoc> = {
+        let dataToSave: Partial<RecommendationDoc> & { userId: string } = {
             id: 'muscle-up',
             userId: user.uid,
             exerciseName: "Muscle Ups",
@@ -138,18 +155,25 @@ export function MuscleUpForm() {
   }
 
   useEffect(() => {
-    if (!isLoadingRecommendation && savedRecommendationDoc && hasBaselineForCurrentExercise && !localRecommendation) {
+    const shouldFetch = !isLoadingRecommendation && 
+                        !isLoadingUserProfile &&
+                        savedRecommendationDoc && 
+                        userProfileDoc &&
+                        hasBaselineForCurrentExercise && 
+                        !localRecommendation;
+
+    if (shouldFetch) {
         fetchNewRecommendation();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoadingRecommendation, savedRecommendationDoc, hasBaselineForCurrentExercise]);
+  }, [isLoadingRecommendation, isLoadingUserProfile, savedRecommendationDoc, userProfileDoc, hasBaselineForCurrentExercise]);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     await fetchNewRecommendation({reps: values.reps});
   }
 
   const handleCompleteExercise = async () => {
-    if (!rating || !user || !recommendationRef || !savedRecommendationDoc) return;
+    if (!rating || !user || !recommendationRef || !savedRecommendationDoc || !userProfileDoc) return;
     
     setSubmittingCompletion(true);
     setError(null);
@@ -168,6 +192,10 @@ export function MuscleUpForm() {
                 recommendation: savedRecommendationDoc.recommendationOutput,
                 rating,
                 level: newProgress.level,
+                age: userProfileDoc.age,
+                height: userProfileDoc.heightCm,
+                weight: userProfileDoc.weightKg,
+                fitnessLevel: userProfileDoc.fitnessLevel,
             }),
         });
 
@@ -229,14 +257,14 @@ export function MuscleUpForm() {
                         <FormItem>
                             <FormLabel>How many {currentExercise.name} ({currentExercise.unit}) can you perform?</FormLabel>
                             <FormControl>
-                            <Input type="number" placeholder="e.g. 5" {...field} disabled={loading} />
+                            <Input type="number" placeholder="e.g. 5" {...field} disabled={loading || isLoadingUserProfile} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
                         )}
                     />
-                    <Button type="submit" className="w-full" disabled={loading}>
-                        {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Get Recommendation'}
+                    <Button type="submit" className="w-full" disabled={loading || isLoadingUserProfile}>
+                        {loading || isLoadingUserProfile ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Get Recommendation'}
                     </Button>
                     </form>
                 </Form>
@@ -253,7 +281,7 @@ export function MuscleUpForm() {
                 </div>
             </CardHeader>
             <CardContent>
-                {loading || isLoadingRecommendation ? (
+                {loading || isLoadingRecommendation || isLoadingUserProfile ? (
                     <div className="flex justify-center items-center h-24">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
