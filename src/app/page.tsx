@@ -1,13 +1,11 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { HeriaLogo } from '@/components/heria-logo';
 
 export default function Home() {
   return (
     <div className="flex flex-col min-h-screen bg-transparent">
       <header className="p-4 flex justify-between items-center container mx-auto">
         <div className="flex items-center gap-2">
-          <HeriaLogo className="h-8 w-8" />
           <span className="text-xl font-bold font-headline text-primary">Heria AI</span>
         </div>
         <div className="flex items-center gap-2">
