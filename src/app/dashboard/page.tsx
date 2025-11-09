@@ -1,6 +1,6 @@
 import { UserInfoCard } from '@/components/user-info-card';
 import { ProgressCard } from '@/components/progress-card';
-import { Barbell, Hand } from 'lucide-react';
+import { Dumbbell, Hand } from 'lucide-react';
 
 export default function DashboardPage() {
     // Mock data, would come from user session/db in a real app
@@ -27,7 +27,7 @@ export default function DashboardPage() {
                         exercise="Strength"
                         description="Master the basics of bodyweight strength."
                         progress={65}
-                        icon={<Barbell className="w-10 h-10" />}
+                        icon={<Dumbbell className="w-10 h-10" />}
                     />
 
                     <ProgressCard
