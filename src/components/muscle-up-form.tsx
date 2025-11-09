@@ -1,6 +1,6 @@
 'use client';
 
-import { useState }from 'react';
+import { useState, useEffect }from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -35,7 +35,7 @@ export function MuscleUpForm() {
     return doc(firestore, 'users', user.uid, 'recommendedExercises', 'muscle-up');
   }, [firestore, user]);
 
-  const { data: savedRecommendation, isLoading: isLoadingRecommendation } = useDoc<{ recommendationOutput: string }>(recommendationRef);
+  const { data: savedRecommendation, isLoading: isLoadingRecommendation } = useDoc<{ recommendationOutput: string | null }>(recommendationRef);
 
   const recommendation = localRecommendation ?? savedRecommendation?.recommendationOutput ?? null;
 
@@ -46,44 +46,39 @@ export function MuscleUpForm() {
     },
   });
 
-  const resetFormState = () => {
-    setLocalRecommendation(null);
-    setRating(null);
-    setError(null);
-    form.reset();
-  };
-
-  async function onSubmit(values: z.infer<typeof formSchema>) {
+  const fetchNewRecommendation = async (input?: { pullups: number }) => {
     if (!user || !recommendationRef) {
       setError("You must be logged in to get a recommendation.");
       return;
     }
-
+  
     setLoading(true);
     setLocalRecommendation(null);
     setError(null);
     setRating(null);
-
+  
     try {
+      // The webhook needs some data, even on subsequent calls.
+      // We'll send the last known pull-up count if available, or a default.
+      const body = input ?? { pullups: form.getValues('pullups') || 0 };
+
       const response = await fetch('https://heriaproai.app.n8n.cloud/webhook-test/c8aa10ca-8936-4278-a95e-3365197058f7', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          pullups: values.pullups,
-        }),
+        body: JSON.stringify(body),
       });
-
+  
       if (!response.ok) {
         throw new Error('Something went wrong. Please try again.');
       }
-
+  
       const resultText = await response.text();
       
       if (resultText) {
         setLocalRecommendation(resultText);
-        // Save to Firestore
+        // Save to Firestore. This also establishes the doc for the "first time" check.
         const recommendationData = {
           id: 'muscle-up',
           userId: user.uid,
@@ -92,16 +87,37 @@ export function MuscleUpForm() {
           recommendationDate: serverTimestamp(),
         };
         setDocumentNonBlocking(recommendationRef, recommendationData, { merge: true });
-
+  
       } else {
         throw new Error('Could not get a recommendation from the response.');
       }
-
+  
     } catch (err: any) {
       setError(err.message || 'An unexpected error occurred.');
     } finally {
       setLoading(false);
     }
+  }
+
+  // Effect to fetch a new recommendation if it's not the user's first time.
+  useEffect(() => {
+    // Only run when the initial data has been loaded and it's NOT the first time.
+    // `savedRecommendation` will be an object (even with null output) if the doc exists.
+    // It will be `null` if the document has never been created.
+    if (!isLoadingRecommendation && savedRecommendation) {
+        fetchNewRecommendation();
+    }
+  }, [isLoadingRecommendation, savedRecommendation]); // Depends on the result from Firestore
+
+  const resetFormState = () => {
+    setLocalRecommendation(null);
+    setRating(null);
+    setError(null);
+    form.reset();
+  };
+
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    await fetchNewRecommendation(values);
   }
 
   const handleCompleteExercise = async () => {
@@ -128,12 +144,12 @@ export function MuscleUpForm() {
             description: "Great work! Your progress has been noted.",
         });
         
-        // Reset to initial state
+        // Reset to initial state and fetch a new recommendation for the next view.
         resetFormState();
-        // Also clear from DB so it doesn't show up next time
         if (recommendationRef) {
             setDocumentNonBlocking(recommendationRef, { recommendationOutput: null }, { merge: true });
         }
+        await fetchNewRecommendation();
 
 
     } catch (err: any) {
@@ -149,11 +165,15 @@ export function MuscleUpForm() {
   };
 
   const renderRecommendation = () => {
-    if (isLoadingRecommendation) {
-        return <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />;
+    // Show loader if we are fetching a new recommendation on load or after completion
+    if (loading) {
+      return <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />;
     }
 
-    if (!recommendation) return null;
+    if (!recommendation) {
+        // This case should now only be seen briefly or on error
+        return <p className="text-muted-foreground">No recommendation available.</p>;
+    }
 
     return (
         <div className="space-y-6 text-left">
@@ -192,11 +212,14 @@ export function MuscleUpForm() {
     );
   }
   
-  const showForm = !recommendation && !isLoadingRecommendation;
+  // Show the pull-up form ONLY if data is loaded and the recommendation doc doesn't exist yet.
+  const showForm = !isLoadingRecommendation && !savedRecommendation;
 
   return (
     <div>
-      {showForm ? (
+      {isLoadingRecommendation ? (
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+      ) : showForm ? (
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
