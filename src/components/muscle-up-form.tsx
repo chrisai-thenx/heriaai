@@ -16,7 +16,7 @@ const formSchema = z.object({
 
 export function MuscleUpForm() {
   const [loading, setLoading] = useState(false);
-  const [recommendation, setRecommendation] = useState<any | null>(null);
+  const [recommendation, setRecommendation] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -45,7 +45,7 @@ export function MuscleUpForm() {
         throw new Error('Something went wrong. Please try again.');
       }
 
-      const result = await response.json();
+      const result = await response.text();
       
       if (result) {
         setRecommendation(result);
@@ -63,66 +63,14 @@ export function MuscleUpForm() {
   const renderRecommendation = () => {
     if (!recommendation) return null;
 
-    // Handle new structure: { "recommended_exercise": { ... } }
-    if (recommendation.recommended_exercise) {
-        const { level, exercise, variation, reason } = recommendation.recommended_exercise;
-        return (
-            <div className="space-y-3 text-left">
-                {exercise && <div>
-                    <h3 className="font-semibold text-muted-foreground">Recommended Exercise</h3>
-                    <p className="text-primary font-bold text-2xl">{exercise}</p>
-                </div>}
-                {level && <div>
-                    <h3 className="font-semibold text-muted-foreground">Level</h3>
-                    <p>{level}</p>
-                </div>}
-                {variation && <div>
-                    <h3 className="font-semibold text-muted-foreground">Variation</h3>
-                    <p>{variation}</p>
-                </div>}
-                {reason && <div>
-                    <h3 className="font-semibold text-muted-foreground">Reason</h3>
-                    <p className="text-sm">{reason}</p>
-                </div>}
+    return (
+        <div className="space-y-3 text-left">
+            <div>
+                <h3 className="font-semibold text-muted-foreground">Recommendation</h3>
+                <p className="text-primary font-bold text-lg">{recommendation}</p>
             </div>
-        );
-    }
-
-    // Fallback for previous structures, to be safe
-    if (recommendation.recommended) {
-        return <p className="text-primary font-bold text-2xl">{recommendation.recommended}</p>;
-    }
-    
-    if (recommendation['Recommended Exercise']) {
-        return (
-            <div className="space-y-2 text-left">
-                <div>
-                    <h3 className="font-semibold text-muted-foreground">Recommended Exercise</h3>
-                    <p className="text-primary font-bold text-2xl">{recommendation['Recommended Exercise']}</p>
-                </div>
-                {recommendation.Variation && (
-                    <div>
-                        <h3 className="font-semibold text-muted-foreground">Variation</h3>
-                        <p>{recommendation.Variation}</p>
-                    </div>
-                )}
-                 {recommendation.Level && (
-                    <div>
-                        <h3 className="font-semibold text-muted-foreground">Level</h3>
-                        <p>{recommendation.Level}</p>
-                    </div>
-                )}
-                {recommendation.Reason && (
-                    <div>
-                        <h3 className="font-semibold text-muted-foreground">Reason</h3>
-                        <p>{recommendation.Reason}</p>
-                    </div>
-                )}
-            </div>
-        )
-    }
-
-    return <p>Could not parse the recommendation. Please try again.</p>;
+        </div>
+    );
   }
 
   return (
