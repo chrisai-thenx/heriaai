@@ -56,6 +56,10 @@
         "fitnessLevel": {
           "type": "string",
           "description": "The fitness level selected by the user during onboarding. Example values: beginner, intermediate, advanced."
+        },
+        "isInjured": {
+          "type": "boolean",
+          "description": "Whether the user is currently injured."
         }
       },
       "required": [
