@@ -236,6 +236,8 @@ export function MuscleUpForm() {
   const currentXP = savedRecommendationDoc?.xpProgress ?? 0;
   const xpToNext = savedRecommendationDoc?.xpToNext ?? 100;
   const progressPercent = (currentXP / xpToNext) * 100;
+  const baselineRepsForCurrent = savedRecommendationDoc?.baselineReps?.[currentExercise.id];
+
 
   return (
     <div>
@@ -273,25 +275,32 @@ export function MuscleUpForm() {
       ) : (
         <Card className="text-center">
             <CardHeader>
-                <CardTitle className="font-headline">New Unlocked: {currentExercise.name}</CardTitle>
-                <div className="pt-2">
-                    <p className="text-sm font-semibold">Level {level}</p>
-                    <Progress value={progressPercent} className="h-2 my-1" />
-                    <p className="text-xs text-muted-foreground">{currentXP.toLocaleString()} / {xpToNext.toLocaleString()} XP</p>
-                </div>
+                 <h3 className="text-xl font-semibold tracking-tight font-headline">New Unlocked: {currentExercise.name}</h3>
+                 {baselineRepsForCurrent !== undefined && (
+                    <p className="text-sm text-muted-foreground">
+                        Your baseline: {baselineRepsForCurrent} {currentExercise.unit}
+                    </p>
+                 )}
             </CardHeader>
             <CardContent>
                 {loading || isLoadingRecommendation || isLoadingUserProfile ? (
-                    <div className="flex justify-center items-center h-24">
+                    <div className="flex justify-center items-center h-48">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 ) : error ? (
-                    <div className="space-y-4">
+                    <div className="space-y-4 py-8">
                         <p className="text-destructive">{error}</p>
                         <Button variant="outline" onClick={handleReturnToPrevious}>Return to the previous exercise</Button>
                     </div>
                 ) : (
-                    <p className="text-lg font-medium">{recommendation}</p>
+                    <>
+                        <div className="space-y-2 mb-6">
+                            <p className="text-6xl font-bold">Level {level}</p>
+                            <Progress value={progressPercent} className="h-2 my-1" />
+                            <p className="text-xs text-muted-foreground">{currentXP.toLocaleString()} / {xpToNext.toLocaleString()} XP</p>
+                        </div>
+                        <p className="text-lg font-medium bg-secondary/30 p-4 rounded-md border">{recommendation}</p>
+                    </>
                 )}
             </CardContent>
             {!loading && !error && recommendation && (
