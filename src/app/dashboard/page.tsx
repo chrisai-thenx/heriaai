@@ -1,6 +1,7 @@
 import { UserInfoCard } from '@/components/user-info-card';
 import { ProgressCard } from '@/components/progress-card';
 import { Dumbbell, Hand } from 'lucide-react';
+import { MuscleUpForm } from '@/components/muscle-up-form';
 
 export default function DashboardPage() {
     // Mock data, would come from user session/db in a real app
@@ -26,15 +27,15 @@ export default function DashboardPage() {
                     <ProgressCard
                         exercise="Front Lever"
                         description="Master the front lever progression."
-                        progress={65}
-                        icon={<Dumbbell className="w-10 h-10" />}
+                        icon={<Dumbbell className="w-8 h-8 text-primary" />}
+                        dialogContent={<p>Front lever details coming soon!</p>}
                     />
 
                     <ProgressCard
                         exercise="Muscle Ups"
                         description="Achieve your first clean muscle up."
-                        progress={20}
-                        icon={<Hand className="w-10 h-10" />}
+                        icon={<Hand className="w-8 h-8 text-primary" />}
+                        dialogContent={<MuscleUpForm />}
                     />
                 </div>
             </div>
