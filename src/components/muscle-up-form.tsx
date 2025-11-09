@@ -278,7 +278,7 @@ export function MuscleUpForm() {
                  <h3 className="text-xl font-semibold tracking-tight font-headline">New Unlocked: {currentExercise.name}</h3>
                  {baselineRepsForCurrent !== undefined && (
                     <p className="text-sm text-muted-foreground">
-                        Your baseline: {baselineRepsForCurrent} {currentExercise.unit}
+                        Your top: {baselineRepsForCurrent} {currentExercise.unit}
                     </p>
                  )}
             </CardHeader>
