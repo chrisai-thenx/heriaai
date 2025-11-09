@@ -37,7 +37,7 @@ export function MuscleUpForm() {
 
   const { data: savedRecommendationDoc, isLoading: isLoadingRecommendation } = useDoc<{ recommendationOutput: string | null }>(recommendationRef);
 
-  const recommendation = localRecommendation ?? null;
+  const recommendation = localRecommendation ?? savedRecommendationDoc?.recommendationOutput ?? null;
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -107,7 +107,8 @@ export function MuscleUpForm() {
     if (!isLoadingRecommendation && savedRecommendationDoc) {
         fetchNewRecommendation();
     }
-  }, [isLoadingRecommendation, savedRecommendationDoc]); // Depends on the result from Firestore
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoadingRecommendation]); // Depends on the result from Firestore
 
   const resetFormState = () => {
     setLocalRecommendation(null);
