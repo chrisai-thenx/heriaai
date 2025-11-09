@@ -35,9 +35,9 @@ export function MuscleUpForm() {
     return doc(firestore, 'users', user.uid, 'recommendedExercises', 'muscle-up');
   }, [firestore, user]);
 
-  const { data: savedRecommendation, isLoading: isLoadingRecommendation } = useDoc<{ recommendationOutput: string | null }>(recommendationRef);
+  const { data: savedRecommendationDoc, isLoading: isLoadingRecommendation } = useDoc<{ recommendationOutput: string | null }>(recommendationRef);
 
-  const recommendation = localRecommendation ?? savedRecommendation?.recommendationOutput ?? null;
+  const recommendation = localRecommendation ?? null;
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -102,12 +102,12 @@ export function MuscleUpForm() {
   // Effect to fetch a new recommendation if it's not the user's first time.
   useEffect(() => {
     // Only run when the initial data has been loaded and it's NOT the first time.
-    // `savedRecommendation` will be an object (even with null output) if the doc exists.
+    // `savedRecommendationDoc` will be an object if the doc exists.
     // It will be `null` if the document has never been created.
-    if (!isLoadingRecommendation && savedRecommendation) {
+    if (!isLoadingRecommendation && savedRecommendationDoc) {
         fetchNewRecommendation();
     }
-  }, [isLoadingRecommendation, savedRecommendation]); // Depends on the result from Firestore
+  }, [isLoadingRecommendation, savedRecommendationDoc]); // Depends on the result from Firestore
 
   const resetFormState = () => {
     setLocalRecommendation(null);
@@ -144,11 +144,8 @@ export function MuscleUpForm() {
             description: "Great work! Your progress has been noted.",
         });
         
-        // Reset to initial state and fetch a new recommendation for the next view.
+        // Reset to fetch a new recommendation for the next view.
         resetFormState();
-        if (recommendationRef) {
-            setDocumentNonBlocking(recommendationRef, { recommendationOutput: null }, { merge: true });
-        }
         await fetchNewRecommendation();
 
 
@@ -204,7 +201,7 @@ export function MuscleUpForm() {
                 </div>
             </div>
 
-            <Button onClick={handleCompleteExercise} className="w-full" disabled={submittingCompletion}>
+            <Button onClick={handleCompleteExercise} className="w-full" disabled={submittingCompletion || !rating}>
                 {submittingCompletion && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Complete Exercise
             </Button>
@@ -213,7 +210,10 @@ export function MuscleUpForm() {
   }
   
   // Show the pull-up form ONLY if data is loaded and the recommendation doc doesn't exist yet.
-  const showForm = !isLoadingRecommendation && !savedRecommendation;
+  const showForm = !isLoadingRecommendation && !savedRecommendationDoc;
+
+  // We are on a subsequent visit if the doc exists and there is no local recommendation yet (or we are loading a new one).
+  const showRecommendation = !isLoadingRecommendation && (!!savedRecommendationDoc || !!localRecommendation);
 
   return (
     <div>
@@ -241,16 +241,19 @@ export function MuscleUpForm() {
             </Button>
           </form>
         </Form>
-      ) : (
+      ) : showRecommendation ? (
         <Card className="bg-background/80 border-white/10 text-center">
             <CardHeader>
                 <CardTitle className="font-headline text-lg">Your Recommendation</CardTitle>
-                <CardDescription>Based on your current pull-up strength.</CardDescription>
+                <CardDescription>Based on your current strength.</CardDescription>
             </CardHeader>
             <CardContent>
                 {renderRecommendation()}
             </CardContent>
         </Card>
+      ) : (
+        // This is a fallback case, e.g. after first-time submission before the subsequent useEffect kicks in
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
       )}
       {error && <p className="text-destructive text-sm mt-4 text-center">{error}</p>}
     </div>
