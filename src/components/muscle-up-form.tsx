@@ -38,6 +38,7 @@ interface UserProfileDoc {
     heightCm: number;
     weightKg: number;
     fitnessLevel: string;
+    isInjured?: boolean;
 }
 
 export function MuscleUpForm() {
@@ -99,6 +100,7 @@ export function MuscleUpForm() {
         height: userProfileDoc.heightCm,
         weight: userProfileDoc.weightKg,
         fitnessLevel: userProfileDoc.fitnessLevel,
+        isInjured: userProfileDoc.isInjured ?? false,
       };
 
       const response = await fetch('https://heriaproai.app.n8n.cloud/webhook-test/c8aa10ca-8936-4278-a95e-3365197058f7', {
@@ -198,6 +200,7 @@ export function MuscleUpForm() {
                 height: userProfileDoc.heightCm,
                 weight: userProfileDoc.weightKg,
                 fitnessLevel: userProfileDoc.fitnessLevel,
+                isInjured: userProfileDoc.isInjured ?? false,
             }),
         });
 
@@ -347,3 +350,5 @@ export function MuscleUpForm() {
     </div>
   );
 }
+
+    
