@@ -109,6 +109,13 @@
         "xpToNext": {
           "type": "number",
           "description": "Total XP required to reach the next level."
+        },
+        "baselineReps": {
+          "type": "object",
+          "description": "A map storing the baseline repetitions for each specific exercise ID in a progression.",
+          "additionalProperties": {
+            "type": "number"
+          }
         }
       },
       "required": [
@@ -185,4 +192,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to ensure secure and scalable data storage for the Heria AI application, prioritizing Authorization Independence, Clarity, and predictable security rules. It leverages path-based ownership and explicit data denormalization to avoid complex `get()` calls in security rules, which could hinder atomic operations.\n\nThe `/users/{userId}/userProfile` path stores user profile information, using the `userId` as the document ID, creating a 1:1 relationship between users and their profiles.  This isolates profile data and simplifies access control. The `/users/{userId}/recommendedExercises/{exerciseId}` collection stores the recommended exercises for each user. The `recommendedExercises` collection is a subcollection under each user's document, ensuring only the user can access their recommendations. The `userId` attribute within each `recommendedExercise` document is redundant in this case, but is included for potential use in more complex queries or data processing outside of Firestore rules.\n\nThis structure supports secure list operations (QAPs) because access to `/users/{userId}/recommendedExercises` is inherently scoped to the authenticated user (`request.auth.uid == userId`).  There is no need to filter based on document content.  The authorization rules can simply verify the `userId` in the path matches the authenticated user's ID.\n\nThis design avoids hierarchical
+    "reasoning": "The Firestore structure is designed to ensure secure and scalable data storage for the Heria AI application, prioritizing Authorization Independence, Clarity, and predictable security rules. It leverages path-based ownership and explicit data denormalization to avoid complex `get()` calls in security rules, which could hinder atomic operations.\n\nThe `/users/{userId}/userProfile` path stores user profile information, using the `userId` as the document ID, creating a 1:1 relationship between users and their profiles.  This isolates profile data and simplifies access control. The `/users/{userId}/recommendedExercises/{exerciseId}` collection stores the recommended exercises for each user. The `recommendedExercises` collection is a subcollection under each user's document, ensuring only the user can access their recommendations. The `userId` attribute within each `recommendedExercise` document is redundant in this case, but is included for potential use in more complex queries or data processing outside of Firestore rules.\n\nThis structure supports secure list operations (QAPs) because access to `/users/{userId}/recommendedExercises` is inherently scoped to the authenticated user (`request.auth.uid == userId`).  There is no need to filter based on document content.  The authorization rules can simply verify the `userId` in the path matches the authenticated user's ID.\n\nThis design avoids hierarchical"
+  }
+}

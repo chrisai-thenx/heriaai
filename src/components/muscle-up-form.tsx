@@ -15,19 +15,22 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Progress } from './ui/progress';
 import { calculateXPandLevel } from '@/lib/xp';
+import { muscleUpProgression, ProgressionExercise } from '@/lib/progression';
 
 const formSchema = z.object({
-  pullups: z.coerce.number().min(0, { message: 'Please enter a valid number.' }),
+  reps: z.coerce.number().min(0, { message: 'Please enter a valid number.' }),
 });
 
 type Rating = 'up' | 'down' | null;
 
 interface RecommendationDoc {
+    id: string;
     recommendationOutput: string | null;
-    level?: number;
-    totalXP?: number;
-    xpProgress?: number;
-    xpToNext?: number;
+    level: number;
+    totalXP: number;
+    xpProgress: number;
+    xpToNext: number;
+    baselineReps?: Record<string, number>;
 }
 
 export function MuscleUpForm() {
@@ -48,15 +51,19 @@ export function MuscleUpForm() {
   const { data: savedRecommendationDoc, isLoading: isLoadingRecommendation } = useDoc<RecommendationDoc>(recommendationRef);
 
   const recommendation = localRecommendation ?? savedRecommendationDoc?.recommendationOutput ?? null;
+  const currentLevel = savedRecommendationDoc?.level ?? 1;
+  const currentExercise: ProgressionExercise = muscleUpProgression[currentLevel] || muscleUpProgression[1];
+  
+  const hasBaselineForCurrentExercise = !!(savedRecommendationDoc?.baselineReps && savedRecommendationDoc.baselineReps[currentExercise.id]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      pullups: 0,
+      reps: 0,
     },
   });
 
-  const fetchNewRecommendation = async (input?: { pullups: number }) => {
+  const fetchNewRecommendation = async (input?: { reps: number }) => {
     if (!user || !recommendationRef) {
       setError("You must be logged in to get a recommendation.");
       return;
@@ -68,7 +75,11 @@ export function MuscleUpForm() {
     setRating(null);
   
     try {
-      const body = input ?? { pullups: form.getValues('pullups') || 0 };
+      const isFirstTimeEver = !savedRecommendationDoc;
+      const body = {
+        exercise: currentExercise.name,
+        reps: input ? input.reps : (savedRecommendationDoc?.baselineReps?.[currentExercise.id] || 0)
+      };
 
       const response = await fetch('https://heriaproai.app.n8n.cloud/webhook-test/c8aa10ca-8936-4278-a95e-3365197058f7', {
         method: 'POST',
@@ -87,24 +98,32 @@ export function MuscleUpForm() {
       if (resultText) {
         setLocalRecommendation(resultText);
 
-        const isFirstTime = !savedRecommendationDoc;
-        const xpState = isFirstTime ? {
-            level: 1,
-            totalXP: 0,
-            xpProgress: 0,
-            xpToNext: 100
-        } : {};
-
-        const recommendationData = {
-          id: 'muscle-up',
-          userId: user.uid,
-          exerciseName: "Muscle Ups",
-          recommendationOutput: resultText,
-          recommendationDate: serverTimestamp(),
-          ...xpState,
+        let dataToSave: Partial<RecommendationDoc> = {
+            id: 'muscle-up',
+            userId: user.uid,
+            exerciseName: "Muscle Ups",
+            recommendationOutput: resultText,
+            recommendationDate: serverTimestamp(),
         };
 
-        setDocumentNonBlocking(recommendationRef, recommendationData, { merge: true });
+        if (isFirstTimeEver) {
+            dataToSave = {
+                ...dataToSave,
+                level: 1,
+                totalXP: 0,
+                xpProgress: 0,
+                xpToNext: 100,
+            }
+        }
+        
+        if (input) {
+            dataToSave.baselineReps = {
+                ...savedRecommendationDoc?.baselineReps,
+                [currentExercise.id]: input.reps,
+            }
+        }
+
+        setDocumentNonBlocking(recommendationRef, dataToSave, { merge: true });
   
       } else {
         throw new Error('Could not get a recommendation from the response.');
@@ -118,15 +137,14 @@ export function MuscleUpForm() {
   }
 
   useEffect(() => {
-    // Only fetch if it's not the first time (doc exists) and we don't have a fresh local recommendation
-    if (!isLoadingRecommendation && savedRecommendationDoc && !localRecommendation) {
+    if (!isLoadingRecommendation && savedRecommendationDoc && hasBaselineForCurrentExercise && !localRecommendation) {
         fetchNewRecommendation();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoadingRecommendation, savedRecommendationDoc]);
+  }, [isLoadingRecommendation, savedRecommendationDoc, hasBaselineForCurrentExercise]);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    await fetchNewRecommendation(values);
+    await fetchNewRecommendation({reps: values.reps});
   }
 
   const handleCompleteExercise = async () => {
@@ -179,10 +197,10 @@ export function MuscleUpForm() {
   
   const handleReturnToPrevious = () => {
     setError(null);
-    setLocalRecommendation(null); // This will cause the UI to revert to savedRecommendationDoc
+    setLocalRecommendation(null); 
   };
 
-  const showForm = !isLoadingRecommendation && !savedRecommendationDoc;
+  const showBaselineForm = !isLoadingRecommendation && (!savedRecommendationDoc || !hasBaselineForCurrentExercise);
 
   const level = savedRecommendationDoc?.level ?? 1;
   const currentXP = savedRecommendationDoc?.xpProgress ?? 0;
@@ -191,12 +209,12 @@ export function MuscleUpForm() {
 
   return (
     <div>
-      {showForm ? (
+      {showBaselineForm ? (
          <Card>
             <CardHeader>
                 <CardTitle className="font-headline">Let&apos;s get your baseline</CardTitle>
                 <CardDescription>
-                To give you the best recommendations, we need to know your current strength.
+                To give you the best recommendations for <strong>{currentExercise.name}</strong>, we need to know your current strength.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -204,10 +222,10 @@ export function MuscleUpForm() {
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                     <FormField
                         control={form.control}
-                        name="pullups"
+                        name="reps"
                         render={({ field }) => (
                         <FormItem>
-                            <FormLabel>How many pull-ups can you perform?</FormLabel>
+                            <FormLabel>How many {currentExercise.name} ({currentExercise.unit}) can you perform?</FormLabel>
                             <FormControl>
                             <Input type="number" placeholder="e.g. 5" {...field} disabled={loading} />
                             </FormControl>
@@ -225,7 +243,7 @@ export function MuscleUpForm() {
       ) : (
         <Card className="text-center">
             <CardHeader>
-                <CardTitle className="font-headline">Your Next Progression</CardTitle>
+                <CardTitle className="font-headline">Your Next Progression: {currentExercise.name}</CardTitle>
                 <div className="pt-2">
                     <p className="text-sm font-semibold">Level {level}</p>
                     <Progress value={progressPercent} className="h-2 my-1" />
