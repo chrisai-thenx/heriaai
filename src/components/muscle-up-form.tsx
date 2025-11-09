@@ -245,7 +245,7 @@ export function MuscleUpForm() {
       ) : (
         <Card className="text-center">
             <CardHeader>
-                <CardTitle className="font-headline">Your Next Progression: {currentExercise.name}</CardTitle>
+                <CardTitle className="font-headline">New Unlocked: {currentExercise.name}</CardTitle>
                 <div className="pt-2">
                     <p className="text-sm font-semibold">Level {level}</p>
                     <Progress value={progressPercent} className="h-2 my-1" />
