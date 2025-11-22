@@ -46,7 +46,6 @@ export default function SignupPage() {
       await createUserWithEmailAndPassword(auth, values.email, values.password);
       router.push('/onboarding');
     } catch (error: any) {
-      console.error("Signup failed:", error);
       toast({
         variant: "destructive",
         title: "Signup Failed",

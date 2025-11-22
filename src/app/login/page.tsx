@@ -43,7 +43,6 @@ export default function LoginPage() {
       // but we can navigate directly on success.
       router.push('/dashboard');
     } catch (error: any) {
-      console.error("Login failed:", error);
       toast({
         variant: "destructive",
         title: "Login Failed",
